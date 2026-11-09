@@ -159,7 +159,7 @@ argocd:
 
 coder:
   enabled: true
-  version: 2.38.0
+  version: 2.39.0
   ingress:
     host: ide.gsingh.io
   accessUrl: https://ide.gsingh.io
@@ -738,7 +738,7 @@ oauth2Proxy:
 
 prefect:
   enabled: true
-  version: "2026.9.26234203"
+  version: "2026.11.6211926"
   namespace: prefect
   ingress:
     host: prefect.gsingh.io
@@ -759,7 +759,7 @@ prefect:
 
 prefectWorker:
   enabled: true
-  version: "2026.9.26234203"
+  version: "2026.11.6211926"
   namespace: prefect
   replicaCount: 5
   workPool: "kubernetes"
