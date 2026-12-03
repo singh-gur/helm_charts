@@ -159,7 +159,7 @@ argocd:
 
 coder:
   enabled: true
-  version: 2.39.0
+  version: 2.40.0
   ingress:
     host: ide.gsingh.io
   accessUrl: https://ide.gsingh.io
