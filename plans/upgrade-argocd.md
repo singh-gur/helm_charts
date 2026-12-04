@@ -219,7 +219,7 @@ User confirms ArgoCD is on v2.14.11 and all applications are healthy.
 ## Phase 2 — Chart 8.6.4 (Argo CD v3.1.8) — the major
 
 - **Objective**: Cross the v2 → v3 major boundary with tracking behavior unchanged.
-- **Status**: Not Started
+- **Status**: In Progress
 - **Complexity**: Medium
 - **Estimated Time**: 45–60 min
 - **Prerequisites**: Phase 1 complete
