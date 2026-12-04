@@ -174,7 +174,7 @@ User confirms the sync succeeded with the CRDs applied server-side, no hook coll
 ## Phase 1 — Chart 7.9.1 (Argo CD v2.14.11)
 
 - **Objective**: Reach the last v2.x chart, proving the hop mechanics before the major.
-- **Status**: In Progress
+- **Status**: Complete
 - **Complexity**: Low
 - **Estimated Time**: 30 min
 - **Prerequisites**: Phase 0 complete
@@ -194,17 +194,19 @@ Chart 7.9.0's redis-ha advisory does not apply — this install uses the single 
 
 ### Implementation Tasks
 
-- [ ] Follow the standard hop procedure to `7.9.1`; confirm the render diff is limited to image tags, chart labels, and expected CRD growth
-- [ ] Watch the control plane restart: the application-controller StatefulSet and server Deployment roll during this sync
+- [x] Follow the standard hop procedure to `7.9.1`; confirm the render diff is limited to image tags, chart labels, and expected CRD growth
+- [x] Watch the control plane restart: the application-controller StatefulSet and server Deployment roll during this sync
 
 ### Verification
 
-- [ ] `kubectl get deploy argo-cd-argocd-server -n default -o jsonpath='{.spec.template.spec.containers[0].image}'` returns `v2.14.11`
-- [ ] All 5 ArgoCD workloads Running and Ready
-- [ ] `kubectl get applications -A` — all 21 Synced/Healthy
-- [ ] UI reachable at `https://argocd.gsingh.io` and login works
+- [x] `kubectl get deploy argo-cd-argocd-server -n default -o jsonpath='{.spec.template.spec.containers[0].image}'` returns `v2.14.11`
+- [x] All 5 ArgoCD workloads Running and Ready
+- [x] `kubectl get applications -A` — all 21 Synced/Healthy
+- [x] UI reachable at `https://argocd.gsingh.io` and login works
 
 ### Completion Gate
+
+**Result (2026-12-04): passed.** Sync `28253b8` Succeeded; all 5 workloads on v2.14.11 (redis 7.2.8-alpine) and Ready; CRDs `serverside-applied` (`applications` now ~299 KB rendered); `redis-secret-init` hooks recreated cleanly; tracking `label`; all 21 apps recompared under v2.14 with no conditions and Synced/Healthy; UI returns 200.
 
 User confirms ArgoCD is on v2.14.11 and all applications are healthy.
 
