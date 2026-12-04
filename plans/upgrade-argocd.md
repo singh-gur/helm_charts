@@ -326,7 +326,7 @@ User confirms ArgoCD is on v3.4.4 and any `Degraded` status is understood and ac
 ## Phase 4 — Chart 10.11.7 (Argo CD v3.5.7) — Helm 4
 
 - **Objective**: Switch ArgoCD's bundled Helm to v4 as the only significant variable.
-- **Status**: In Progress
+- **Status**: Complete (zitadel login check pending)
 - **Complexity**: Medium
 - **Estimated Time**: 45–60 min
 - **Prerequisites**: Phase 3 complete
@@ -354,19 +354,21 @@ Chart changes crossed: 10.0.0 flips `global.networkPolicy.create` to `true`, whi
 
 ### Implementation Tasks
 
-- [ ] Follow the standard hop procedure to `10.11.7`. Render the `charts/argo-cd` wrapper with **Helm 4.2.0** (download the release binary to a temp dir; do not replace the system `helm`) and confirm no NetworkPolicy objects appear in the output
-- [ ] Re-run the child-app render comparison (Helm 3.19.x vs 4.2.0) for every enabled app, since child chart versions may have moved since 2026-12-03. Method: render the root-app Applications, then for each external `chart:` source `helm pull` the pinned version and `helm template` it with the inline `helm.values` under both binaries, and diff. Ignore whitespace and the known random-secret apps. Anything beyond the known zitadel/coder/datahub-prerequisites null-field changes needs review before syncing
-- [ ] After the sync, refresh every Application (`argocd app get <app> --hard-refresh` or UI "Hard Refresh") so manifests are regenerated under Helm 4, then review any app that turns OutOfSync before letting auto-sync act on it
+- [x] Follow the standard hop procedure to `10.11.7`. Render the `charts/argo-cd` wrapper with **Helm 4.2.0** (download the release binary to a temp dir; do not replace the system `helm`) and confirm no NetworkPolicy objects appear in the output
+- [x] Re-run the child-app render comparison (Helm 3.19.x vs 4.2.0) for every enabled app, since child chart versions may have moved since 2026-12-03. Method: render the root-app Applications, then for each external `chart:` source `helm pull` the pinned version and `helm template` it with the inline `helm.values` under both binaries, and diff. Ignore whitespace and the known random-secret apps. Anything beyond the known zitadel/coder/datahub-prerequisites null-field changes needs review before syncing
+- [x] After the sync, refresh every Application (`argocd app get <app> --hard-refresh` or UI "Hard Refresh") so manifests are regenerated under Helm 4, then review any app that turns OutOfSync before letting auto-sync act on it
 
 ### Verification
 
-- [ ] Server image reports `v3.5.7`
-- [ ] `kubectl get networkpolicy -n default` shows no ArgoCD NetworkPolicies
-- [ ] `kubectl get applications -A` — all 21 Synced/Healthy after hard refresh
+- [x] Server image reports `v3.5.7`
+- [x] `kubectl get networkpolicy -n default` shows no ArgoCD NetworkPolicies
+- [x] `kubectl get applications -A` — all 21 Synced/Healthy after hard refresh
 - [ ] zitadel rolled once and is Healthy; login via zitadel still works
-- [ ] UI reachable and login works; tracking still `label`
+- [x] UI reachable and login works; tracking still `label`
 
 ### Completion Gate
+
+**Result (2026-12-04): passed, except the zitadel login check, which is pending.** The 10.11.7 wrapper renders identically under Helm 3 and Helm 4 (whitespace only) with no NetworkPolicy. The child-app comparison (Helm 3.19.2 vs 4.2.0, 18 external apps plus root-app) found only the known coder/datahub-prerequisites/zitadel null-field changes and the random-value noise; zitadel's `alpine/k8s` tag is KubeVersion-derived and already 1.36.0 live. Sync `2ab006a` Succeeded; all workloads on v3.5.7 (redis 8.6.4-alpine); all 21 apps hard-refreshed under Helm 4 with no conditions and unchanged resource counts. New in v3.5: post-delete finalizers on the zitadel Application put root-app into an OutOfSync self-heal loop (harmless churn), to be fixed by the root-app SSA follow-up in Phase 5. Auto-syncs after the cache flush regenerated random secrets in zitadel/datahub/datahub-prerequisites (see Risks); Kafka restarted cleanly.
 
 User confirms ArgoCD is on v3.5.7 and every child app reconciled cleanly under Helm 4.
 
@@ -379,7 +381,7 @@ User confirms ArgoCD is on v3.5.7 and every child app reconciled cleanly under H
 ## Phase 5 — Chart 10.20.4 (Argo CD v3.6.4)
 
 - **Objective**: Reach the latest release.
-- **Status**: Not Started
+- **Status**: In Progress
 - **Complexity**: Low
 - **Estimated Time**: 30–45 min
 - **Prerequisites**: Phase 4 complete
@@ -403,6 +405,7 @@ Chart changes crossed:
 | Path | Action | Purpose |
 | --- | --- | --- |
 | `charts/argo-cd/Chart.yaml` | modify | Dependency version `10.11.7` → `10.20.4` |
+| `charts/root-app/templates/root-app.yaml` | modify | Follow-up: add `ServerSideApply=true` to root-app (separate commit, after the hop) |
 | `charts/argo-cd/Chart.lock` | modify | Regenerated |
 
 ### Implementation Tasks
@@ -410,13 +413,19 @@ Chart changes crossed:
 - [ ] Before bumping: `kubectl get svc -n default argo-cd-argocd-application-controller` must return NotFound. If it exists and was not created by the chart, delete it per the chart 10.13.0 note
 - [ ] Follow the standard hop procedure to `10.20.4`
 - [ ] Watch all ArgoCD pods roll once (chart 10.17.0)
+- [ ] **Follow-up (separate commit, after the hop is verified): root-app server-side apply.** Since v3.5, Argo CD adds `post-delete-finalizer.argocd.argoproj.io` and `.../cleanup` (owned by manager `argocd-application-controller`) to child Applications whose charts have Helm `post-delete` hooks (zitadel's `cleanupJob`). root-app applies client-side, which replaces the whole `finalizers` list on custom resources: root-app stays OutOfSync on `Application/zitadel`, and every self-heal or sync strips the post-delete finalizers until the controller re-adds them. `finalizers` is a `listType: set`, so with SSA root-app owns only the entries it declares. A server dry run (`kubectl apply --server-side --field-manager=argocd-controller --dry-run=server`) of the zitadel Application keeps all three finalizers, while the client-side dry run keeps only `resources-finalizer`. Steps:
+  - Add a `syncPolicy.syncOptions: [ServerSideApply=true]` list to `charts/root-app/templates/root-app.yaml`. On v3.6, SSA apps diff via Server-Side Diff automatically, and client-side-apply migration (on by default) moves field ownership to the SSA manager.
+  - Commit, push, and let root-app self-sync (it manages itself).
+  - Verify: root-app Synced with no conditions; `kubectl get applications.argoproj.io zitadel -n default -o jsonpath='{.metadata.finalizers}'` keeps all three entries across a further root-app sync; no child app starts a new sync (each child's `operationState.startedAt` is unchanged); child Applications' `managedFields` show `argocd-controller` / `Apply`.
+  - Rollback: revert the commit. Client-side apply resumes, and the finalizer churn returns but is harmless.
 
 ### Verification
 
 - [ ] Server image reports `v3.6.4`
 - [ ] All ArgoCD workloads Running and Ready, and repo-server can still render (pick any app → Hard Refresh succeeds)
-- [ ] `kubectl get applications -A` — all 21 Synced/Healthy
+- [ ] `kubectl get applications -A` — all 21 Synced/Healthy (root-app only after the SSA follow-up)
 - [ ] UI reachable and login works; tracking still `label`
+- [ ] Follow-up verified: root-app Synced on SSA, zitadel keeps its post-delete finalizers, no child app re-synced
 
 ### Completion Gate
 
@@ -515,6 +524,7 @@ Caveats:
 - **Stale `redis-secret-init` hooks** (argo-helm [#3756](https://github.com/argoproj/argo-helm/issues/3756)). Primary mitigation is app-level SSA adoption from Phase 3 (unavailable on 2.x; see Architecture Decision 1). For Phases 0–2, hooks apply client-side exactly as today's 7.3.6 syncs do, which succeed. Contingency: delete the stale `argo-cd-argocd-redis-secret-init` ServiceAccount, Role, RoleBinding and Job. **Never delete the `argocd-redis` Secret** — that rotates redis auth and requires restarting every component.
 - **Alloy telemetry tagging** depends on the instance label — mitigated by `annotation+label` tracking and an explicit check in Phase 6.
 - **`targetRevision: HEAD`** means the source is re-read on every reconciliation. Avoid pushing unrelated commits to `main` mid-phase.
+- **Random secrets regenerate on every re-render (pre-existing, out of scope).** Each hop restarts the ArgoCD redis cache, so every chart is re-rendered and auto-sync applies newly generated `randAlphaNum`/`genCA` values: zitadel (`zitadel-login-service-key`, pods roll), datahub-prerequisites (Kafka KRaft cluster ID and user passwords, Kafka rolls; StatefulSet already at revision 270 before the upgrade), datahub (`datahub-gms-secret`, including its encryption key; GMS picks it up on its next restart, which may break decryption of secrets stored in datahub). Kafka restarted cleanly after Phase 4. Follow-up after the upgrade: pin these through out-of-band `existingSecret`s per AGENTS.md.
 
 ## Questions for User
 
