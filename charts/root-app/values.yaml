@@ -153,7 +153,7 @@ argocd:
   # Set automated to false to disable auto-sync (requires manual sync)
   # Set selfHeal to false to disable drift correction
   syncPolicy:
-    automated: false # Off during the ArgoCD upgrade (plans/upgrade-argocd.md); restored in Phase 6
+    automated: true # Enable/disable automatic sync
     selfHeal: true # Enable/disable self-healing on drift
     prune: true # Enable/disable automatic pruning of resources
 
