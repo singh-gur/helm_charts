@@ -24,7 +24,7 @@
 | Upgrade chart version | `just upgrade-argocd <version>` |
 | Rollback chart version | `just rollback-argocd <version>` |
 | List available chart versions | `just list-argocd-versions` |
-| Backup ArgoCD state | `just backup-argocd` |
+| Backup ArgoCD state | `just backup-argocd` (writes ArgoCD Secret data to `.backups/`; user-run only) |
 | Backup all apps (all namespaces) | `just backup-all-apps` |
 | Sync backups to S3 | `just sync-backups-to-s3 <profile> <bucket> [prefix]` |
 
@@ -153,7 +153,7 @@ spec:
 
 **Required fields**:
 - `automated.selfHeal: true` - Auto-heal on drift
-- `resources-finalizer.argocd.argoproj.io` - Cascading delete
+- `resources-finalizer.argocd.argoproj.io` - Cascading delete. **Exception:** the self-managing `argo-cd` Application (`charts/root-app/templates/argo-cd.yaml`) intentionally omits it, so deleting or pruning that Application orphans ArgoCD instead of uninstalling it
 - `{{ .Values.argocdNamespace | default "default" }}` - Never hardcode `argocd` as the Application namespace
 
 ## Available Applications

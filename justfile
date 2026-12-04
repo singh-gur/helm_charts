@@ -62,29 +62,31 @@ generate-db-sql username dbname:
 # ArgoCD Management Recipes
 # ============================================================================
 
-# Backup ArgoCD configuration and state
-backup-argocd:
+# Usage: just backup-argocd [namespace]   (ArgoCD is installed in "default")
+# Backup ArgoCD config and state, INCLUDING ArgoCD Secret data (base64 = plaintext)
+backup-argocd ns="default":
     #!/usr/bin/env bash
     set -euo pipefail
-    echo "=== Backing up ArgoCD configuration ==="
+    umask 077 # backup holds Secret data: owner-only dirs/files
     BACKUP_DIR=".backups/argocd/$(date +%Y%m%d_%H%M%S)"
     mkdir -p "$BACKUP_DIR"
-    echo "Backup directory: $BACKUP_DIR"
+    echo "=== Backing up ArgoCD (namespace {{ns}}) to $BACKUP_DIR ==="
+    dump() { # dump <file> <kubectl get args...>; scoped to ArgoCD objects only, never the whole namespace
+        local file="$1"; shift
+        kubectl get "$@" -n {{ns}} -o yaml > "$BACKUP_DIR/$file"
+        echo "$file:"; kubectl get "$@" -n {{ns}} -o name | sed 's/^/  /'
+    }
+    dump applications.yaml applications.argoproj.io
+    dump appprojects.yaml appprojects.argoproj.io
+    dump configmaps.yaml configmaps -l app.kubernetes.io/part-of=argocd
+    dump workloads.yaml deployments,statefulsets -l app.kubernetes.io/part-of=argocd
+    dump secrets-chart.yaml secrets -l app.kubernetes.io/part-of=argocd
+    dump secrets-repo.yaml secrets -l argocd.argoproj.io/secret-type
+    dump secrets-core.yaml secrets argocd-secret argocd-redis --ignore-not-found
+    cp charts/argo-cd/Chart.yaml charts/argo-cd/values.yaml "$BACKUP_DIR/"
     echo ""
-    echo "Backing up ArgoCD applications..."
-    kubectl get applications -n argocd -o yaml > "$BACKUP_DIR/applications.yaml" 2>/dev/null || echo "No applications found or ArgoCD not deployed"
-    echo "Backing up ArgoCD configmaps..."
-    kubectl get configmaps -n argocd -o yaml > "$BACKUP_DIR/configmaps.yaml" 2>/dev/null || echo "No configmaps found"
-    echo "Backing up ArgoCD secrets (metadata only, no sensitive data)..."
-    kubectl get secrets -n argocd -o yaml > "$BACKUP_DIR/secrets.yaml" 2>/dev/null || echo "No secrets found"
-    echo "Backing up ArgoCD deployments..."
-    kubectl get deployments -n argocd -o yaml > "$BACKUP_DIR/deployments.yaml" 2>/dev/null || echo "No deployments found"
-    echo "Backing up current Chart.yaml..."
-    cp charts/argo-cd/Chart.yaml "$BACKUP_DIR/Chart.yaml"
-    echo "Backing up current values.yaml..."
-    cp charts/argo-cd/values.yaml "$BACKUP_DIR/values.yaml"
-    echo ""
-    echo "✅ Backup completed: $BACKUP_DIR"
+    echo "Backup completed: $BACKUP_DIR"
+    echo "WARNING: contains ArgoCD Secret data. Delete it when no longer needed; 'just sync-backups-to-s3' would upload it."
 
 # Backup all Kubernetes applications across all namespaces
 backup-all-apps:
@@ -146,7 +148,8 @@ upgrade-argocd version:
     #!/usr/bin/env bash
     set -euo pipefail
     echo "=== ArgoCD Upgrade Process ==="
-    CURRENT_VERSION=$(grep 'version:' charts/argo-cd/Chart.yaml | head -1 | awk '{print $2}')
+    # Indented version: is the argo-cd dependency; the top-level one is the wrapper chart's own version
+    CURRENT_VERSION=$(grep -E '^\s+version:' charts/argo-cd/Chart.yaml | awk '{print $2}')
     echo "Current chart version: $CURRENT_VERSION"
     echo "Target chart version: {{version}}"
     echo ""
@@ -159,7 +162,7 @@ upgrade-argocd version:
     fi
     echo ""
     echo "Updating Chart.yaml..."
-    sed -i 's/version: .*/version: {{version}}/' charts/argo-cd/Chart.yaml
+    sed -i -E 's/^(\s+version:).*/\1 {{version}}/' charts/argo-cd/Chart.yaml
     echo "Running helm dependency update..."
     helm dependency update charts/argo-cd
     echo ""
@@ -184,7 +187,8 @@ rollback-argocd version:
     #!/usr/bin/env bash
     set -euo pipefail
     echo "=== ArgoCD Rollback Process ==="
-    CURRENT_VERSION=$(grep 'version:' charts/argo-cd/Chart.yaml | head -1 | awk '{print $2}')
+    # Indented version: is the argo-cd dependency; the top-level one is the wrapper chart's own version
+    CURRENT_VERSION=$(grep -E '^\s+version:' charts/argo-cd/Chart.yaml | awk '{print $2}')
     echo "Current chart version: $CURRENT_VERSION"
     echo "Rollback to version: {{version}}"
     echo ""
@@ -197,7 +201,7 @@ rollback-argocd version:
     fi
     echo ""
     echo "Updating Chart.yaml..."
-    sed -i 's/version: .*/version: {{version}}/' charts/argo-cd/Chart.yaml
+    sed -i -E 's/^(\s+version:).*/\1 {{version}}/' charts/argo-cd/Chart.yaml
     echo "Running helm dependency update..."
     helm dependency update charts/argo-cd
     echo ""
@@ -212,21 +216,22 @@ rollback-argocd version:
     echo "3. Validate after deployment: just validate-argocd"
 
 # Validate ArgoCD deployment
-validate-argocd:
+# Usage: just validate-argocd [namespace]   (ArgoCD is installed in "default")
+validate-argocd ns="default":
     @echo "=== Validating ArgoCD Deployment ==="
     @echo ""
     @echo "📊 ArgoCD Pods Status:"
-    @kubectl get pods -n argocd 2>/dev/null || echo "❌ ArgoCD namespace not found or no pods running"
+    @kubectl get pods -n {{ns}} -l app.kubernetes.io/part-of=argocd 2>/dev/null || echo "❌ ArgoCD namespace not found or no pods running"
     @echo ""
     @echo "📦 ArgoCD Applications:"
-    @kubectl get applications -n argocd 2>/dev/null || echo "❌ No ArgoCD applications found"
+    @kubectl get applications.argoproj.io -n {{ns}} 2>/dev/null || echo "❌ No ArgoCD applications found"
     @echo ""
     @echo "🔍 ArgoCD Server Version:"
-    @kubectl get deployment argocd-server -n argocd -o jsonpath='{.spec.template.spec.containers[0].image}' 2>/dev/null || echo "❌ ArgoCD server deployment not found"
+    @kubectl get deployment argo-cd-argocd-server -n {{ns}} -o jsonpath='{.spec.template.spec.containers[0].image}' 2>/dev/null || echo "❌ ArgoCD server deployment not found"
     @echo ""
     @echo ""
     @echo "🔍 Chart Version:"
-    @grep 'version:' charts/argo-cd/Chart.yaml | head -1
+    @grep -E '^\s+version:' charts/argo-cd/Chart.yaml
     @echo ""
     @echo "✅ Validation complete"
 
@@ -234,4 +239,5 @@ validate-argocd:
 list-argocd-versions:
     @echo "=== Available ArgoCD Chart Versions ==="
     @echo ""
-    @helm search repo argo-cd/argo-cd --versions | head -30
+    @helm repo update argo > /dev/null
+    @helm search repo argo/argo-cd --versions | head -30

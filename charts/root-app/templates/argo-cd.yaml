@@ -4,8 +4,7 @@ kind: Application
 metadata:
   namespace: {{ .Values.argocdNamespace | default "default" }}
   name: argo-cd
-  finalizers:
-  - resources-finalizer.argocd.argoproj.io
+  # No resources-finalizer: deleting this self-managing app must orphan ArgoCD, not uninstall it
 spec:
   project: default
   source:
@@ -25,6 +24,7 @@ spec:
     syncOptions:
       - CreateNamespace=false
       - PruneLast=true
+      - ServerSideApply=true
     retry:
       limit: 5
       backoff:
@@ -36,6 +36,7 @@ spec:
     syncOptions:
       - CreateNamespace=false
       - PruneLast=true
+      - ServerSideApply=true
     retry:
       limit: 5
       backoff:
