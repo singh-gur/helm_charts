@@ -58,7 +58,7 @@ Not covered by that test: the `charts/argo-cd` wrapper itself (rendered per phas
 
 ## Architecture Decisions
 
-1. **ServerSideApply is configured before any version bump** (Phase 0), not later. Required for the 7.9.1 and 8.6.4 hops, which have no chart-native SSA annotation.
+1. **ServerSideApply is configured before any version bump** (Phase 0), not later. Required for the 7.9.1 and 8.6.4 hops, which have no chart-native SSA annotation. **Revised during Phase 0:** on Argo CD 2.x, app-level `ServerSideApply=true` switches diffing to structured-merge diff with the embedded k8s schema, which predates k8s 1.33 and fails on live Deployments (`.status.terminatingReplicas: field not declared in schema`, [argo-cd#25767](https://github.com/argoproj/argo-cd/issues/25767)). So Phases 0–2 use **per-resource SSA on the 3 CRDs only** (via `crds.annotations`), which fixes the CRD-size landmine but not the hook landmine. App-level SSA is re-added at the start of Phase 3, once on v3.1.8.
 2. **Target the latest release, v3.6.4 (chart 10.20.4).** The Helm 4 blast radius that previously justified stopping at v3.4 was measured as negligible (see Child-app render impact). Stopping at 3.4 would leave the install stuck on v3.4.4–v3.4.6 while upstream ships 3.4.16.
 3. **One Argo CD minor line per hop from P3 onward** (3.4 → 3.5 → 3.6), so the Helm 4 switch (P4) is isolated from the 3.6 changes (P5).
 4. **Resource tracking stays pinned to `label` through every version hop**, then migrates in Phase 6. v3.0 flips the default to `annotation`; pinning keeps version upgrades and the tracking migration from ever being in flight together.
@@ -81,7 +81,7 @@ The executing agent must **not** read, dump, decode, or inspect Kubernetes Secre
 
 ## Phase Strategy
 
-Phase 0 carries all the risk reduction and ends by syncing at the **current** chart version, proving SSA works before anything moves. Phases 1–5 are then mechanically similar single-version hops, each independently revertable. Phase 6 is the one deliberate behavior migration and the return to auto-sync.
+Phase 0 carries all the risk reduction and ends by syncing at the **current** chart version, proving CRD server-side apply works before anything moves. Phases 1–5 are then mechanically similar single-version hops, each independently revertable. Phase 6 is the one deliberate behavior migration and the return to auto-sync.
 
 ### Standard hop procedure (Phases 1–5)
 
@@ -95,7 +95,7 @@ Phase 0 carries all the risk reduction and ends by syncing at the **current** ch
 ## Phase 0 — Backup & Pre-flight Hardening
 
 - **Objective**: Establish a restore point, remove the self-management hazards, and reconfigure ArgoCD so that CRD apply and Helm hooks cannot fail, verified by a clean sync at the unchanged chart version.
-- **Status**: In Progress
+- **Status**: Complete
 - **Complexity**: Medium
 - **Estimated Time**: 75–105 min
 - **Prerequisites**: None
@@ -109,7 +109,7 @@ No version changes here. The final gate is a manual sync at `7.3.6` that must su
 | Path | Action | Purpose |
 | --- | --- | --- |
 | `justfile` | modify | Fix recipes that target the wrong namespace and the broken `sed` |
-| `charts/root-app/templates/argo-cd.yaml` | modify | Add `ServerSideApply=true`; remove the resources finalizer |
+| `charts/root-app/templates/argo-cd.yaml` | modify | Remove the resources finalizer (app-level `ServerSideApply=true` was added, then removed; see Architecture Decision 1) |
 | `charts/root-app/values.yaml` | modify | Set `argocd.syncPolicy.automated: false` |
 | `charts/argo-cd/values.yaml` | modify | Pin tracking/params/networkPolicy, add CRD SSA annotation and CRD ignoreDifferences, remove dead key |
 | `AGENTS.md` | modify | Document the finalizer exception for the self-managing `argo-cd` Application |
@@ -121,7 +121,7 @@ No version changes here. The final gate is a manual sync at `7.3.6` that must su
 - [x] `justfile` — fix `upgrade-argocd`/`rollback-argocd`: `sed -i 's/version: .*/version: {{version}}/'` rewrites **both** `version:` lines in `Chart.yaml`, clobbering the parent chart version. Target only the dependency version. Also fix `CURRENT_VERSION`, which greps `apiVersion: v2` first and reports `v2`.
 - [x] `justfile` — fix `list-argocd-versions`: uses repo name `argo-cd/argo-cd`; the configured repo is `argo`, so the correct search is `argo/argo-cd`.
 - [x] Run `just backup-argocd` *(user decides; writes Secret data to `.backups/`)*.
-- [x] `charts/root-app/templates/argo-cd.yaml` — add `- ServerSideApply=true` to both `syncOptions` lists (the `automated` and non-`automated` branches).
+- [x] ~~`charts/root-app/templates/argo-cd.yaml` — add `- ServerSideApply=true` to both `syncOptions` lists~~ Added, then removed in `f228483`: it caused a ComparisonError on 2.x (see Architecture Decision 1). Deferred to Phase 3.
 - [x] `charts/root-app/templates/argo-cd.yaml` — remove the `finalizers:` block (`resources-finalizer.argocd.argoproj.io`). Leave the finalizer on every other Application, including `root-app`.
 - [x] `AGENTS.md` — under "ArgoCD Application CRD Standards" → required fields, note that the self-managing `argo-cd` Application intentionally omits the resources finalizer, and why.
 - [x] `charts/root-app/values.yaml` — set `argocd.syncPolicy.automated: false` to stop auto-sync on the ArgoCD app for the duration.
@@ -140,23 +140,24 @@ No version changes here. The final gate is a manual sync at `7.3.6` that must su
         --field-manager=argocd-controller --dry-run=server -f -
   ```
   It must complete without errors. Record the exact command next to the backup so it is ready if ArgoCD cannot sync itself.
-- [ ] Commit and push. Let `root-app` sync (it applies the finalizer removal and the sync-policy change), then manually sync the `argo-cd` Application and watch it to completion.
+- [x] Commit and push in two commits, so the `argo-cd` app cannot auto-sync the new values before root-app turns its auto-sync off: `afb7f75` (root-app, justfile, docs) then `c7c41f1` (`charts/argo-cd/values.yaml`), plus fix `f228483`. Confirmed root-app applied the finalizer removal and `automated` off, and the `argo-cd` app compares cleanly (OutOfSync on exactly the 3 CRDs, `argocd-cm` and 3 workloads).
+- [x] *(user-performed)* Manually sync the `argo-cd` Application in the UI and watch it to completion.
 
 ### Verification
 
-- [ ] `sudo k3s etcd-snapshot ls` lists `pre-argocd-upgrade`, and a copy exists off-node
-- [ ] `kubectl get applications.argoproj.io argo-cd -n default -o jsonpath='{.metadata.finalizers}'` is empty
-- [ ] `kubectl get applications.argoproj.io argo-cd -n default -o jsonpath='{.spec.syncPolicy.automated}'` is empty
-- [ ] `kubectl get crd applications.argoproj.io -o yaml` shows an `argocd.argoproj.io` entry under `metadata.managedFields` with `manager: argocd-controller` and `operation: Apply`
-- [ ] No `already exists` errors on `redis-secret-init` resources in the sync result
-- [ ] `kubectl get cm argocd-cm -n default -o jsonpath='{.data.application\.resourceTrackingMethod}'` returns `label`
-- [ ] The fallback dry run completed cleanly
-- [ ] `kubectl get applications -A` — all 21 Synced/Healthy
-- [ ] ArgoCD server image still `v2.11.4` (nothing should have upgraded)
+- [x] `sudo k3s etcd-snapshot ls` lists `pre-argocd-upgrade`, and a copy exists off-node
+- [x] `kubectl get applications.argoproj.io argo-cd -n default -o jsonpath='{.metadata.finalizers}'` is empty
+- [x] `kubectl get applications.argoproj.io argo-cd -n default -o jsonpath='{.spec.syncPolicy.automated}'` is empty
+- [x] `kubectl get crd applications.argoproj.io -o yaml` shows an `argocd.argoproj.io` entry under `metadata.managedFields` with `manager: argocd-controller` and `operation: Apply`
+- [x] No `already exists` errors on `redis-secret-init` resources in the sync result
+- [x] `kubectl get cm argocd-cm -n default -o jsonpath='{.data.application\.resourceTrackingMethod}'` returns `label`
+- [x] The fallback dry run completed cleanly
+- [x] `kubectl get applications -A` — all 21 Synced/Healthy
+- [x] ArgoCD server image still `v2.11.4` (nothing should have upgraded)
 
 ### Completion Gate
 
-User confirms the sync succeeded with SSA active and no hook collisions, and that the finalizer is gone. **If this gate fails, do not proceed** — the version hops depend on it.
+User confirms the sync succeeded with the CRDs applied server-side, no hook collisions, and that the finalizer is gone. **If this gate fails, do not proceed** — the version hops depend on it.
 
 ### Outputs
 
@@ -286,11 +287,13 @@ Expected non-failures:
 
 | Path | Action | Purpose |
 | --- | --- | --- |
+| `charts/root-app/templates/argo-cd.yaml` | modify | Re-add app-level `ServerSideApply=true` (separate commit, before the bump) |
 | `charts/argo-cd/Chart.yaml` | modify | Dependency version `8.6.4` → `9.7.1` |
 | `charts/argo-cd/Chart.lock` | modify | Regenerated |
 
 ### Implementation Tasks
 
+- [ ] **Before bumping:** re-add `- ServerSideApply=true` to both `syncOptions` lists in `charts/root-app/templates/argo-cd.yaml` (and remove the 2.x comment there). Commit, push, let root-app sync, hard-refresh `argo-cd`, and confirm it reports **Synced with no ComparisonError**. Chart 9.x is where argo-helm#3756 hook collisions were reproduced, so app-level SSA matters from here. If the ComparisonError comes back on v3.1.8, revert that commit and rely on the hook contingency in Risks.
 - [ ] Follow the standard hop procedure to `9.7.1`; confirm `configs.params` still contains `server.insecure: true` and `applicationsetcontroller.policy: sync` after the 9.0.0 default removal
 - [ ] Review any app that flips to `Degraded` and confirm it traces to the v3.2 CronJob health check rather than a real fault
 
@@ -378,7 +381,7 @@ User confirms ArgoCD is on v3.5.7 and every child app reconciled cleanly under H
 v3.6 changes, checked against this install:
 
 - OpenTelemetry env var rename and TLS/sampler changes — no OTLP configured.
-- **Applications with `ServerSideApply=true` now use Server-Side Diff.** This applies to the `argo-cd` Application (Phase 0) and fission (disabled). Expect a little more kube-apiserver load from dry-run requests, and validating webhooks now surface errors at diff time. No action needed.
+- **Applications with `ServerSideApply=true` now use Server-Side Diff.** This applies to the `argo-cd` Application (app-level SSA from Phase 3) and fission (disabled). Expect a little more kube-apiserver load from dry-run requests, and validating webhooks now surface errors at diff time. No action needed.
 - `argocd app diff --local --server-side-generate` default includes now add `*.tpl` and `Chart.lock` — only affects manual CLI diffs.
 
 Chart changes crossed:
@@ -501,7 +504,7 @@ Caveats:
 - **Cascade deletion of ArgoCD via the self-managing Application** — mitigated by removing its finalizer in Phase 0 and never toggling `argocd.enabled` or renaming the app during the upgrade. `root-app` still carries its finalizer, so deleting `root-app` would still cascade to every child app. Out of scope here, but worth a separate decision.
 - **Bundled Helm moves 3.15 → 3.19 → 4.2** across these hops, re-rendering all child charts. Measured impact is negligible; mitigated further by re-running the render comparison in Phase 4 and hard-refreshing every app after it.
 - **17 apps with `prune: true`** could act on a half-upgraded control plane. Mitigated by auto-sync being off for the ArgoCD app and by syncing one phase at a time.
-- **Stale `redis-secret-init` hooks** (argo-helm [#3756](https://github.com/argoproj/argo-helm/issues/3756)). Primary mitigation is SSA adoption. Contingency: delete the stale `argo-cd-argocd-redis-secret-init` ServiceAccount, Role, RoleBinding and Job. **Never delete the `argocd-redis` Secret** — that rotates redis auth and requires restarting every component.
+- **Stale `redis-secret-init` hooks** (argo-helm [#3756](https://github.com/argoproj/argo-helm/issues/3756)). Primary mitigation is app-level SSA adoption from Phase 3 (unavailable on 2.x; see Architecture Decision 1). For Phases 0–2, hooks apply client-side exactly as today's 7.3.6 syncs do, which succeed. Contingency: delete the stale `argo-cd-argocd-redis-secret-init` ServiceAccount, Role, RoleBinding and Job. **Never delete the `argocd-redis` Secret** — that rotates redis auth and requires restarting every component.
 - **Alloy telemetry tagging** depends on the instance label — mitigated by `annotation+label` tracking and an explicit check in Phase 6.
 - **`targetRevision: HEAD`** means the source is re-read on every reconciliation. Avoid pushing unrelated commits to `main` mid-phase.
 
