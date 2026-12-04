@@ -24,6 +24,7 @@ spec:
     syncOptions:
       - CreateNamespace=false
       - PruneLast=true
+      - ServerSideApply=true
     retry:
       limit: 5
       backoff:
@@ -32,11 +33,10 @@ spec:
         maxDuration: 3m
   {{- else }}
   syncPolicy:
-    # No app-level ServerSideApply on Argo CD 2.x: its embedded schema predates k8s 1.33 status fields and
-    # structured-merge diff fails. CRDs still apply server-side via their per-resource sync-options annotation.
     syncOptions:
       - CreateNamespace=false
       - PruneLast=true
+      - ServerSideApply=true
     retry:
       limit: 5
       backoff:

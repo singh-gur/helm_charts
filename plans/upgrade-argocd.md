@@ -272,7 +272,7 @@ User confirms ArgoCD is on v3.1.8, tracking is still label-based, and no resourc
 ## Phase 3 — Chart 9.7.1 (Argo CD v3.4.4)
 
 - **Objective**: Cross v3.2–v3.4 on the last Helm 3 release line.
-- **Status**: Not Started
+- **Status**: In Progress
 - **Complexity**: Medium
 - **Estimated Time**: 45–60 min
 - **Prerequisites**: Phase 2 complete
