@@ -381,7 +381,7 @@ User confirms ArgoCD is on v3.5.7 and every child app reconciled cleanly under H
 ## Phase 5 — Chart 10.20.4 (Argo CD v3.6.4)
 
 - **Objective**: Reach the latest release.
-- **Status**: In Progress
+- **Status**: Complete
 - **Complexity**: Low
 - **Estimated Time**: 30–45 min
 - **Prerequisites**: Phase 4 complete
@@ -410,10 +410,10 @@ Chart changes crossed:
 
 ### Implementation Tasks
 
-- [ ] Before bumping: `kubectl get svc -n default argo-cd-argocd-application-controller` must return NotFound. If it exists and was not created by the chart, delete it per the chart 10.13.0 note
-- [ ] Follow the standard hop procedure to `10.20.4`
-- [ ] Watch all ArgoCD pods roll once (chart 10.17.0)
-- [ ] **Follow-up (separate commit, after the hop is verified): root-app server-side apply.** Since v3.5, Argo CD adds `post-delete-finalizer.argocd.argoproj.io` and `.../cleanup` (owned by manager `argocd-application-controller`) to child Applications whose charts have Helm `post-delete` hooks (zitadel's `cleanupJob`). root-app applies client-side, which replaces the whole `finalizers` list on custom resources: root-app stays OutOfSync on `Application/zitadel`, and every self-heal or sync strips the post-delete finalizers until the controller re-adds them. `finalizers` is a `listType: set`, so with SSA root-app owns only the entries it declares. A server dry run (`kubectl apply --server-side --field-manager=argocd-controller --dry-run=server`) of the zitadel Application keeps all three finalizers, while the client-side dry run keeps only `resources-finalizer`. Steps:
+- [x] Before bumping: `kubectl get svc -n default argo-cd-argocd-application-controller` must return NotFound. If it exists and was not created by the chart, delete it per the chart 10.13.0 note
+- [x] Follow the standard hop procedure to `10.20.4`
+- [x] Watch all ArgoCD pods roll once (chart 10.17.0)
+- [x] **Follow-up (separate commit, after the hop is verified): root-app server-side apply.** Since v3.5, Argo CD adds `post-delete-finalizer.argocd.argoproj.io` and `.../cleanup` (owned by manager `argocd-application-controller`) to child Applications whose charts have Helm `post-delete` hooks (zitadel's `cleanupJob`). root-app applies client-side, which replaces the whole `finalizers` list on custom resources: root-app stays OutOfSync on `Application/zitadel`, and every self-heal or sync strips the post-delete finalizers until the controller re-adds them. `finalizers` is a `listType: set`, so with SSA root-app owns only the entries it declares. A server dry run (`kubectl apply --server-side --field-manager=argocd-controller --dry-run=server`) of the zitadel Application keeps all three finalizers, while the client-side dry run keeps only `resources-finalizer`. Steps:
   - Add a `syncPolicy.syncOptions: [ServerSideApply=true]` list to `charts/root-app/templates/root-app.yaml`. On v3.6, SSA apps diff via Server-Side Diff automatically, and client-side-apply migration (on by default) moves field ownership to the SSA manager.
   - Commit, push, and let root-app self-sync (it manages itself).
   - Verify: root-app Synced with no conditions; `kubectl get applications.argoproj.io zitadel -n default -o jsonpath='{.metadata.finalizers}'` keeps all three entries across a further root-app sync; no child app starts a new sync (each child's `operationState.startedAt` is unchanged); child Applications' `managedFields` show `argocd-controller` / `Apply`.
@@ -421,13 +421,15 @@ Chart changes crossed:
 
 ### Verification
 
-- [ ] Server image reports `v3.6.4`
-- [ ] All ArgoCD workloads Running and Ready, and repo-server can still render (pick any app → Hard Refresh succeeds)
-- [ ] `kubectl get applications -A` — all 21 Synced/Healthy (root-app only after the SSA follow-up)
-- [ ] UI reachable and login works; tracking still `label`
-- [ ] Follow-up verified: root-app Synced on SSA, zitadel keeps its post-delete finalizers, no child app re-synced
+- [x] Server image reports `v3.6.4`
+- [x] All ArgoCD workloads Running and Ready, and repo-server can still render (pick any app → Hard Refresh succeeds)
+- [x] `kubectl get applications -A` — all 21 Synced/Healthy (root-app only after the SSA follow-up)
+- [x] UI reachable and login works; tracking still `label`
+- [x] Follow-up verified: root-app Synced on SSA, zitadel keeps its post-delete finalizers, no child app re-synced
 
 ### Completion Gate
+
+**Result (2026-12-04): passed.** Sync `4f4ee61` Succeeded; all workloads on v3.6.4 and Ready; the new headless controller Service was created; repo-server and redis run with `automountServiceAccountToken: false`, and repo-server still renders (all 21 apps hard-refreshed with no conditions); the only resource-count change is argo-cd 40 -> 41 (the new Service); tracking `label`; UI OK. Root-app SSA follow-up `9bd60d6`: root-app is Synced, zitadel keeps all three finalizers, and no child app re-synced. The first SSA sync (21:24:41) still stripped the post-delete finalizers once, likely the loop's last self-heal racing the option change; the controller re-added them about 2 minutes later and they have stayed.
 
 User confirms ArgoCD is on v3.6.4 and all applications are healthy.
 
