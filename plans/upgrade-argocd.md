@@ -157,6 +157,8 @@ No version changes here. The final gate is a manual sync at `7.3.6` that must su
 
 ### Completion Gate
 
+**Result (2026-12-04): passed.** Sync `f228483` Succeeded; the 3 CRDs were `serverside-applied` (manager `argocd-controller`/Apply); the `redis-secret-init` hooks were recreated without `already exists` errors; tracking is `label`; still v2.11.4; all 21 apps Synced/Healthy; no ArgoCD NetworkPolicies.
+
 User confirms the sync succeeded with the CRDs applied server-side, no hook collisions, and that the finalizer is gone. **If this gate fails, do not proceed** — the version hops depend on it.
 
 ### Outputs
@@ -172,7 +174,7 @@ User confirms the sync succeeded with the CRDs applied server-side, no hook coll
 ## Phase 1 — Chart 7.9.1 (Argo CD v2.14.11)
 
 - **Objective**: Reach the last v2.x chart, proving the hop mechanics before the major.
-- **Status**: Not Started
+- **Status**: In Progress
 - **Complexity**: Low
 - **Estimated Time**: 30 min
 - **Prerequisites**: Phase 0 complete
