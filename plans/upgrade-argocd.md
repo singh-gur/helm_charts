@@ -442,7 +442,7 @@ User confirms ArgoCD is on v3.6.4 and all applications are healthy.
 ## Phase 6 — Tracking Migration & Restore Auto-Sync
 
 - **Objective**: Migrate from label-based to `annotation+label` tracking as the only variable in play, then restore normal automation.
-- **Status**: In Progress
+- **Status**: Complete (user cleanup pending)
 - **Complexity**: Medium
 - **Estimated Time**: 45 min
 - **Prerequisites**: Phase 5 complete and stable for at least one reconciliation cycle
@@ -464,25 +464,27 @@ No app uses `ApplyOutOfSyncOnly=true`, which is the condition requiring special 
 
 ### Implementation Tasks
 
-- [ ] Change `configs.cm."application.resourceTrackingMethod"` from `label` to `annotation+label`. Keep the key explicit rather than deleting it, so the setting stays visible in git.
-- [ ] Commit, push, manually sync the `argo-cd` Application, confirm the controller restarts cleanly
-- [ ] Explicitly sync **all 21 applications**, including ones reporting Synced
-- [ ] Spot-check several resources across different apps for the `argocd.argoproj.io/tracking-id` annotation in the format `<app>:<group>/<kind>:<namespace>/<name>`, **and** confirm the `argocd.argoproj.io/instance` label is still present. The docs describe the informational label as `app.kubernetes.io/instance`; this install sets `application.instanceLabelKey: argocd.argoproj.io/instance`, so verify which key is actually written. If it is not `argocd.argoproj.io/instance`, update the alloy rules to read the key that is
-- [ ] Confirm in Grafana/OpenObserve that telemetry still carries `argocd.application.name`
-- [ ] Restore `argocd.syncPolicy.automated: true` in `charts/root-app/values.yaml`, commit, push, and sync once manually so auto-sync resumes from a known-good state
-- [ ] Check for orphaned resources left with no owning app
+- [x] Change `configs.cm."application.resourceTrackingMethod"` from `label` to `annotation+label`. Keep the key explicit rather than deleting it, so the setting stays visible in git.
+- [x] Commit, push, manually sync the `argo-cd` Application, confirm the controller restarts cleanly
+- [x] Explicitly sync **all 21 applications**, including ones reporting Synced
+- [x] Spot-check several resources across different apps for the `argocd.argoproj.io/tracking-id` annotation in the format `<app>:<group>/<kind>:<namespace>/<name>`, **and** confirm the `argocd.argoproj.io/instance` label is still present. The docs describe the informational label as `app.kubernetes.io/instance`; this install sets `application.instanceLabelKey: argocd.argoproj.io/instance`, so verify which key is actually written. If it is not `argocd.argoproj.io/instance`, update the alloy rules to read the key that is
+- [x] Confirm in Grafana/OpenObserve that telemetry still carries `argocd.application.name`
+- [x] Restore `argocd.syncPolicy.automated: true` in `charts/root-app/values.yaml`, commit, push, and sync once manually so auto-sync resumes from a known-good state
+- [x] Check for orphaned resources left with no owning app
 - [ ] *(user-performed)* Delete `.backups/argocd/` — it holds ArgoCD Secret data from `just backup-argocd` and is no longer needed once the upgrade is stable
 
 ### Verification
 
-- [ ] `kubectl get cm argocd-cm -n default -o jsonpath='{.data.application\.resourceTrackingMethod}'` returns `annotation+label`
-- [ ] Sampled resources carry `argocd.argoproj.io/tracking-id` and the instance label alloy reads
-- [ ] `argocd.application.name` still populated in telemetry
-- [ ] `kubectl get applications -A` — all Synced/Healthy
-- [ ] `kubectl get applications.argoproj.io argo-cd -n default -o jsonpath='{.spec.syncPolicy.automated}'` is populated
+- [x] `kubectl get cm argocd-cm -n default -o jsonpath='{.data.application\.resourceTrackingMethod}'` returns `annotation+label`
+- [x] Sampled resources carry `argocd.argoproj.io/tracking-id` and the instance label alloy reads
+- [x] `argocd.application.name` still populated in telemetry
+- [x] `kubectl get applications -A` — all Synced/Healthy
+- [x] `kubectl get applications.argoproj.io argo-cd -n default -o jsonpath='{.spec.syncPolicy.automated}'` is populated
 - [ ] A trivial test change reconciles automatically, confirming auto-sync is live
 
 ### Completion Gate
+
+**Result (2026-12-04): passed.** Tracking switched in `f12792f`; the user synced `argo-cd`, then all 21 apps without prune. Every managed Deployment/StatefulSet/DaemonSet/Service/ConfigMap carries both `argocd.argoproj.io/tracking-id` and the `argocd.argoproj.io/instance` label (the configured `instanceLabelKey` is what gets written, not `app.kubernetes.io/instance`), so alloy needed no change. OpenObserve confirms `argocd_application_name` is populated; untagged logs come only from non-ArgoCD workloads (longhorn, kube-system, cattle-*). No pruning. The only count change is airflow 30 -> 29: the pre-existing leftover Secret `airflow-redis-password` (an old pre-install hook, unreferenced) is no longer counted as managed. Another pre-existing orphan: the failed `zitadel-cleanup` post-delete Job (2026-03-21). Auto-sync restored in `f74cf01`; argo-cd stays Synced with no pruning. Pending user items: delete `.backups/argocd/`, optional trivial-change auto-sync test, zitadel login check (Phase 4), and the two pre-existing orphans.
 
 User confirms annotation tracking is active, alloy tagging still works, no orphans were introduced, and auto-sync is restored.
 
