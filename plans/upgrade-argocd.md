@@ -326,7 +326,7 @@ User confirms ArgoCD is on v3.4.4 and any `Degraded` status is understood and ac
 ## Phase 4 — Chart 10.11.7 (Argo CD v3.5.7) — Helm 4
 
 - **Objective**: Switch ArgoCD's bundled Helm to v4 as the only significant variable.
-- **Status**: Complete (zitadel login check pending)
+- **Status**: Complete
 - **Complexity**: Medium
 - **Estimated Time**: 45–60 min
 - **Prerequisites**: Phase 3 complete
@@ -363,7 +363,7 @@ Chart changes crossed: 10.0.0 flips `global.networkPolicy.create` to `true`, whi
 - [x] Server image reports `v3.5.7`
 - [x] `kubectl get networkpolicy -n default` shows no ArgoCD NetworkPolicies
 - [x] `kubectl get applications -A` — all 21 Synced/Healthy after hard refresh
-- [ ] zitadel rolled once and is Healthy; login via zitadel still works
+- [x] zitadel rolled once and is Healthy; login via zitadel still works (user-confirmed)
 - [x] UI reachable and login works; tracking still `label`
 
 ### Completion Gate
@@ -442,7 +442,7 @@ User confirms ArgoCD is on v3.6.4 and all applications are healthy.
 ## Phase 6 — Tracking Migration & Restore Auto-Sync
 
 - **Objective**: Migrate from label-based to `annotation+label` tracking as the only variable in play, then restore normal automation.
-- **Status**: Complete (user cleanup pending)
+- **Status**: Complete
 - **Complexity**: Medium
 - **Estimated Time**: 45 min
 - **Prerequisites**: Phase 5 complete and stable for at least one reconciliation cycle
@@ -471,7 +471,7 @@ No app uses `ApplyOutOfSyncOnly=true`, which is the condition requiring special 
 - [x] Confirm in Grafana/OpenObserve that telemetry still carries `argocd.application.name`
 - [x] Restore `argocd.syncPolicy.automated: true` in `charts/root-app/values.yaml`, commit, push, and sync once manually so auto-sync resumes from a known-good state
 - [x] Check for orphaned resources left with no owning app
-- [ ] *(user-performed)* Delete `.backups/argocd/` — it holds ArgoCD Secret data from `just backup-argocd` and is no longer needed once the upgrade is stable
+- [x] *(user-performed)* Delete `.backups/argocd/` — it holds ArgoCD Secret data from `just backup-argocd` and is no longer needed once the upgrade is stable
 
 ### Verification
 
@@ -485,6 +485,8 @@ No app uses `ApplyOutOfSyncOnly=true`, which is the condition requiring special 
 ### Completion Gate
 
 **Result (2026-12-04): passed.** Tracking switched in `f12792f`; the user synced `argo-cd`, then all 21 apps without prune. Every managed Deployment/StatefulSet/DaemonSet/Service/ConfigMap carries both `argocd.argoproj.io/tracking-id` and the `argocd.argoproj.io/instance` label (the configured `instanceLabelKey` is what gets written, not `app.kubernetes.io/instance`), so alloy needed no change. OpenObserve confirms `argocd_application_name` is populated; untagged logs come only from non-ArgoCD workloads (longhorn, kube-system, cattle-*). No pruning. The only count change is airflow 30 -> 29: the pre-existing leftover Secret `airflow-redis-password` (an old pre-install hook, unreferenced) is no longer counted as managed. Another pre-existing orphan: the failed `zitadel-cleanup` post-delete Job (2026-03-21). Auto-sync restored in `f74cf01`; argo-cd stays Synced with no pruning. Pending user items: delete `.backups/argocd/`, zitadel login check (Phase 4), and the two pre-existing orphans.
+**Cleanup (2026-12-04):** `.backups/argocd/` deleted by the user, and zitadel login confirmed. The two pre-existing orphans were deleted after confirming nothing references them: `airflow/airflow-redis-password` (unreferenced; redis uses `airflow-redis-credentials`) and `default/zitadel-cleanup` (failed chart-9.17.1 post-delete hook Job that Argo CD flagged `requiresPruning`). zitadel and airflow stay Synced/Healthy.
+
 
 User confirms annotation tracking is active, alloy tagging still works, no orphans were introduced, and auto-sync is restored.
 
