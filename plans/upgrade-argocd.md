@@ -272,7 +272,7 @@ User confirms ArgoCD is on v3.1.8, tracking is still label-based, and no resourc
 ## Phase 3 — Chart 9.7.1 (Argo CD v3.4.4)
 
 - **Objective**: Cross v3.2–v3.4 on the last Helm 3 release line.
-- **Status**: In Progress
+- **Status**: Complete
 - **Complexity**: Medium
 - **Estimated Time**: 45–60 min
 - **Prerequisites**: Phase 2 complete
@@ -299,19 +299,21 @@ Expected non-failures:
 
 ### Implementation Tasks
 
-- [ ] **Before bumping:** re-add `- ServerSideApply=true` to both `syncOptions` lists in `charts/root-app/templates/argo-cd.yaml` (and remove the 2.x comment there). Commit, push, let root-app sync, hard-refresh `argo-cd`, and confirm it reports **Synced with no ComparisonError**. Chart 9.x is where argo-helm#3756 hook collisions were reproduced, so app-level SSA matters from here. If the ComparisonError comes back on v3.1.8, revert that commit and rely on the hook contingency in Risks.
-- [ ] Follow the standard hop procedure to `9.7.1`; confirm `configs.params` still contains `server.insecure: true` and `applicationsetcontroller.policy: sync` after the 9.0.0 default removal
-- [ ] Review any app that flips to `Degraded` and confirm it traces to the v3.2 CronJob health check rather than a real fault
+- [x] **Before bumping:** re-add `- ServerSideApply=true` to both `syncOptions` lists in `charts/root-app/templates/argo-cd.yaml` (and remove the 2.x comment there). Commit, push, let root-app sync, hard-refresh `argo-cd`, and confirm it reports **Synced with no ComparisonError**. Chart 9.x is where argo-helm#3756 hook collisions were reproduced, so app-level SSA matters from here. If the ComparisonError comes back on v3.1.8, revert that commit and rely on the hook contingency in Risks.
+- [x] Follow the standard hop procedure to `9.7.1`; confirm `configs.params` still contains `server.insecure: true` and `applicationsetcontroller.policy: sync` after the 9.0.0 default removal
+- [x] Review any app that flips to `Degraded` and confirm it traces to the v3.2 CronJob health check rather than a real fault
 
 ### Verification
 
-- [ ] Server image reports `v3.4.4`
-- [ ] `kubectl get cm argocd-cmd-params-cm -n default -o jsonpath='{.data.server\.insecure}'` returns `true`
-- [ ] Ingress still serves `argocd.gsingh.io` over Traefik; UI login works
-- [ ] `kubectl get applications -A` — all 21 Synced, Healthy except any explained-and-accepted CronJob `Degraded`
-- [ ] Tracking still `label`
+- [x] Server image reports `v3.4.4`
+- [x] `kubectl get cm argocd-cmd-params-cm -n default -o jsonpath='{.data.server\.insecure}'` returns `true`
+- [x] Ingress still serves `argocd.gsingh.io` over Traefik; UI login works
+- [x] `kubectl get applications -A` — all 21 Synced, Healthy except any explained-and-accepted CronJob `Degraded`
+- [x] Tracking still `label`
 
 ### Completion Gate
+
+**Result (2026-12-04): passed.** App-level SSA re-added in `8291d22` and compared cleanly on v3.1.8. Sync `76a9671` Succeeded; all workloads on v3.4.4 (redis 8.2.3-alpine) and Ready; hooks recreated cleanly; `server.insecure`/`applicationsetcontroller.policy` retained after the 9.0.0 params-default removal; the Phase 2 `server.rbac.log.enforce.enable: null` override was removed because chart 9.x rendered it as literal `<nil>`; tracking `label`; all 21 apps Synced/Healthy with no conditions and unchanged resource counts; no CronJob `Degraded` (no app tracks the Fleet CronJobs); ingress and UI OK.
 
 User confirms ArgoCD is on v3.4.4 and any `Degraded` status is understood and accepted.
 
@@ -324,7 +326,7 @@ User confirms ArgoCD is on v3.4.4 and any `Degraded` status is understood and ac
 ## Phase 4 — Chart 10.11.7 (Argo CD v3.5.7) — Helm 4
 
 - **Objective**: Switch ArgoCD's bundled Helm to v4 as the only significant variable.
-- **Status**: Not Started
+- **Status**: In Progress
 - **Complexity**: Medium
 - **Estimated Time**: 45–60 min
 - **Prerequisites**: Phase 3 complete
