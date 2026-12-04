@@ -21,8 +21,6 @@ argo-cd:
 
   configs:
     cm:
-      # Removed in Argo CD v3.0 (logs RBAC always enforced); null drops the chart default
-      server.rbac.log.enforce.enable: null
       # Pin v2 label tracking across the v3.0 default change; migrated in upgrade Phase 6
       application.resourceTrackingMethod: label
       # v3.0 stops ignoring this field; other charts' CRDs would otherwise drift OutOfSync
