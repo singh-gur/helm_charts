@@ -738,7 +738,7 @@ oauth2Proxy:
 
 prefect:
   enabled: true
-  version: "2026.11.6211926"
+  version: "2026.11.30193956"
   namespace: prefect
   ingress:
     host: prefect.gsingh.io
@@ -759,7 +759,7 @@ prefect:
 
 prefectWorker:
   enabled: true
-  version: "2026.11.6211926"
+  version: "2026.11.30193956"
   namespace: prefect
   replicaCount: 5
   workPool: "kubernetes"
