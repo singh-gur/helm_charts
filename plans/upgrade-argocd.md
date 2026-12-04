@@ -219,7 +219,7 @@ User confirms ArgoCD is on v2.14.11 and all applications are healthy.
 ## Phase 2 — Chart 8.6.4 (Argo CD v3.1.8) — the major
 
 - **Objective**: Cross the v2 → v3 major boundary with tracking behavior unchanged.
-- **Status**: In Progress
+- **Status**: Complete
 - **Complexity**: Medium
 - **Estimated Time**: 45–60 min
 - **Prerequisites**: Phase 1 complete
@@ -245,19 +245,21 @@ v3.0's accepted new defaults mean `.status.resources[].health` disappears from A
 
 ### Implementation Tasks
 
-- [ ] Follow the standard hop procedure to `8.6.4`; confirm the CRD SSA annotation from Phase 0 is still present on all 3 CRDs (chart 8.x has no native default)
-- [ ] Confirm `argocd-cm` no longer carries `server.rbac.log.enforce.enable`; if the chart still emits it, drop it from values
+- [x] Follow the standard hop procedure to `8.6.4`; confirm the CRD SSA annotation from Phase 0 is still present on all 3 CRDs (chart 8.x has no native default)
+- [x] Confirm `argocd-cm` no longer carries `server.rbac.log.enforce.enable`; if the chart still emits it, drop it from values
 
 ### Verification
 
-- [ ] Server image reports `v3.1.8`
-- [ ] `kubectl get cm argocd-cm -n default -o jsonpath='{.data.application\.resourceTrackingMethod}'` still returns `label`
-- [ ] Resources still carry the `argocd.argoproj.io/instance` label; no `tracking-id` annotations have appeared
-- [ ] `kubectl get applications -A` — all 21 Synced/Healthy, **no unexpected pruning**
-- [ ] Airflow app Synced/Healthy and its scheduled jobs unaffected
-- [ ] UI reachable and login works
+- [x] Server image reports `v3.1.8`
+- [x] `kubectl get cm argocd-cm -n default -o jsonpath='{.data.application\.resourceTrackingMethod}'` still returns `label`
+- [x] Resources still carry the `argocd.argoproj.io/instance` label; no `tracking-id` annotations have appeared
+- [x] `kubectl get applications -A` — all 21 Synced/Healthy, **no unexpected pruning**
+- [x] Airflow app Synced/Healthy and its scheduled jobs unaffected
+- [x] UI reachable and login works
 
 ### Completion Gate
+
+**Result (2026-12-04): passed.** Sync `90d4bf6` Succeeded; all workloads on v3.1.8 (redis 7.2.11-alpine) and Ready; CRDs `serverside-applied` with the SSA annotation; `redis-secret-init` hooks recreated cleanly; `server.rbac.log.enforce.enable` dropped via a `null` override; tracking `label` with 0 `tracking-id` annotations; all 21 apps recompared under v3.1.8 with no conditions, Synced/Healthy, per-app resource counts unchanged (no pruning); airflow untouched; UI login works. v3.0 default `resource.exclusions` cover Endpoints/EndpointSlice/Lease, which no app manages directly.
 
 User confirms ArgoCD is on v3.1.8, tracking is still label-based, and no resources were pruned.
 
