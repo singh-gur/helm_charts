@@ -153,7 +153,7 @@ spec:
 
 **Required fields**:
 - `automated.selfHeal: true` - Auto-heal on drift
-- `resources-finalizer.argocd.argoproj.io` - Cascading delete. **Exception:** the self-managing `argo-cd` Application (`charts/root-app/templates/argo-cd.yaml`) intentionally omits it, so deleting or pruning that Application orphans ArgoCD instead of uninstalling it
+- `resources-finalizer.argocd.argoproj.io` - Cascading delete. **Exceptions:** the self-managing `argo-cd` Application (`charts/root-app/templates/argo-cd.yaml`) intentionally omits it, so deleting or pruning that Application orphans ArgoCD instead of uninstalling it; `root-app` (`charts/root-app/templates/root-app.yaml`) also omits it, so deleting root-app orphans the child Applications instead of cascade-deleting every app
 - `{{ .Values.argocdNamespace | default "default" }}` - Never hardcode `argocd` as the Application namespace
 
 ## Available Applications

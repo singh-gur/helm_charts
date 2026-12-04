@@ -4,8 +4,7 @@ kind: Application
 metadata:
   namespace: {{ .Values.argocdNamespace | default "default" }}
   name: root-app
-  finalizers:
-  - resources-finalizer.argocd.argoproj.io
+  # No resources-finalizer: deleting root-app must orphan the child Applications, not cascade-delete every app
 spec:
   project: default
   source:
