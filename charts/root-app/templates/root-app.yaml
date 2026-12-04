@@ -21,4 +21,8 @@ spec:
     automated:
       selfHeal: true
       prune: true
+    syncOptions:
+      # SSA: root-app owns only the Application fields it declares, so finalizers that Argo CD adds
+      # to child apps (post-delete hooks, v3.5+) are not stripped on every sync
+      - ServerSideApply=true
 {{- end }}
