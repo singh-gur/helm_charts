@@ -442,7 +442,7 @@ User confirms ArgoCD is on v3.6.4 and all applications are healthy.
 ## Phase 6 — Tracking Migration & Restore Auto-Sync
 
 - **Objective**: Migrate from label-based to `annotation+label` tracking as the only variable in play, then restore normal automation.
-- **Status**: Not Started
+- **Status**: In Progress
 - **Complexity**: Medium
 - **Estimated Time**: 45 min
 - **Prerequisites**: Phase 5 complete and stable for at least one reconciliation cycle

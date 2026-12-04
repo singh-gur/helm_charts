@@ -21,8 +21,8 @@ argo-cd:
 
   configs:
     cm:
-      # Pin v2 label tracking across the v3.0 default change; migrated in upgrade Phase 6
-      application.resourceTrackingMethod: label
+      # Tracks by the tracking-id annotation; still writes the instance label, which alloy maps to argocd.application.name
+      application.resourceTrackingMethod: annotation+label
       # v3.0 stops ignoring this field; other charts' CRDs would otherwise drift OutOfSync
       resource.customizations.ignoreDifferences.apiextensions.k8s.io_CustomResourceDefinition: |
         jsonPointers:
