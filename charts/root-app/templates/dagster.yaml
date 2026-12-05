@@ -57,7 +57,9 @@ spec:
             - name: {{ .name | quote }}
               image:
                 repository: {{ .image.repository | quote }}
+                {{- if .image.tag }}
                 tag: {{ .image.tag | quote }}
+                {{- end }}
                 pullPolicy: {{ .image.pullPolicy | default "Always" }}
               {{- if .imagePullSecrets }}
               imagePullSecrets:

@@ -295,11 +295,10 @@ uptime:
   enabled: true
   version: 4.2.0
   image:
-    repository: regv2.gsingh.io/core/uptime-kuma
-    tag: "2.5.3"
+    # repository: regv2.gsingh.io/core/uptime-kuma  # unset = chart default (louislam/uptime-kuma)
     pullPolicy: IfNotPresent
-    pullSecrets:
-      - regv2-secret
+    # pullSecrets:
+    #   - regv2-secret
   ingress:
     host: uptime.gsingh.io
 
@@ -693,17 +692,23 @@ dagster:
   userDeployments:
     enabled: true
     # Global image pull secrets applied to all deployments (can be overridden per deployment)
-    imagePullSecrets:
-      - regv2-secret
+    # imagePullSecrets:
+    #   - regv2-secret
     # List of user code deployments
     deployments:
-      - name: "sample-dagster"
+      # Official Dagster example user code; tag unset = dagster chart version
+      - name: "k8s-example-user-code-1"
         image:
-          repository: regv2.gsingh.io/personal/sample-dagster
-          tag: latest
+          repository: docker.io/dagster/user-code-example
           pullPolicy: Always
-        # For modern Dagster projects (uv/module-based), use moduleName
-        moduleName: sample_dagster
+        codeFile: /example_project/example_repo/repo.py
+      # - name: "sample-dagster"
+      #   image:
+      #     repository: regv2.gsingh.io/personal/sample-dagster
+      #     tag: latest
+      #     pullPolicy: Always
+      #   # For modern Dagster projects (uv/module-based), use moduleName
+      #   moduleName: sample_dagster
         # For legacy projects (file-based), use codeFile instead
         # codeFile: /apps/sample-dagster/main.py
         # Optional: Override global imagePullSecrets for this deployment

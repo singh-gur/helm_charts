@@ -1330,8 +1330,7 @@
                       }
                     },
                     "required": [
-                      "repository",
-                      "tag"
+                      "repository"
                     ]
                   },
                   "imagePullSecrets": {

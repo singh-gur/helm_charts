@@ -15,7 +15,9 @@ spec:
     helm:
       values: |
         image:
+          {{- if .Values.uptime.image.repository }}
           repository: {{ .Values.uptime.image.repository }}
+          {{- end }}
           {{- if .Values.uptime.image.tag }}
           tag: {{ .Values.uptime.image.tag | quote }}
           {{- end }}
