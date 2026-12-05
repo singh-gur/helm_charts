@@ -690,7 +690,8 @@ dagster:
     existingSecret: dagster-postgresql-secret
   # User code deployments - supports multiple deployments
   userDeployments:
-    enabled: true
+    # disabled: official user-code-example image can't load its own code (missing pandas)
+    enabled: false
     # Global image pull secrets applied to all deployments (can be overridden per deployment)
     # imagePullSecrets:
     #   - regv2-secret
