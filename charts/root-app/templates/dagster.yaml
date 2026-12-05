@@ -43,7 +43,8 @@ spec:
           postgresqlDatabase: {{ .Values.dagster.postgresql.database | quote }}
           {{- end }}
         dagster-user-deployments:
-          enabled: {{ .Values.dagster.userDeployments.enabled }}
+          # always true: the chart only creates workspace.yaml (and passes -w) to webserver/daemon when enabled
+          enabled: true
           enableSubchart: {{ .Values.dagster.userDeployments.enabled }}
           {{- if .Values.dagster.userDeployments.enabled }}
           {{- if .Values.dagster.userDeployments.imagePullSecrets }}
@@ -77,6 +78,9 @@ spec:
                 {{- end }}
               port: 3030
             {{- end }}
+          {{- else }}
+          # empty workspace (load_from: []); overrides the chart's default example deployment
+          deployments: []
           {{- end }}
   destination:
     server: https://kubernetes.default.svc
