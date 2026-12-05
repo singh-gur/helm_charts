@@ -671,7 +671,7 @@ polaris:
       - S3
 
 dagster:
-  enabled: true
+  enabled: false
   version: 1.13.20
   namespace: dagster
   ingress:
@@ -724,7 +724,7 @@ dagster:
       #   moduleName: analytics_pipeline
 
 oauth2Proxy:
-  enabled: true
+  enabled: false
   version: "10.7.0"
   namespace: dagster
   existingSecret: oauth2-proxy-dagster-secret
