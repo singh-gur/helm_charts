@@ -292,7 +292,7 @@ trueforge:
     user: trueforge
 
 uptime:
-  enabled: true
+  enabled: false
   version: 4.2.0
   image:
     # repository: regv2.gsingh.io/core/uptime-kuma  # unset = chart default (louislam/uptime-kuma)
