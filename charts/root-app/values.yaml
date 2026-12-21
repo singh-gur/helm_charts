@@ -242,6 +242,8 @@ langfuseV2:
   version: 2.4.1
   ingress:
     host: aiobs.gsingh.io
+    # Before sync, provision DNS/TLS at the edge and create langfuse-v2-gateway in default.
+    gatewayHost: ai-gateway.gsingh.io
   oidc:
     issuerUrl: https://auth2.gsingh.io
     clientId: "4279dd90-f516-4297-aa83-867a81822877" # Pocket ID client id; also add oidc-client-secret key to langfuse-v2-secrets

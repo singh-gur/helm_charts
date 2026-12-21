@@ -18,6 +18,29 @@ spec:
           web:
             startupProbe:
               enabled: true
+          {{- with .Values.langfuseV2.ingress.gatewayHost }}
+          gateway:
+            enabled: true
+            ingress:
+              enabled: true
+              hosts:
+                - {{ . | quote }}
+            serviceKey:
+              secretKeyRef:
+                name: langfuse-v2-gateway
+                key: ai-gateway-service-key
+            jwt:
+              privateKey:
+                secretKeyRef:
+                  name: langfuse-v2-gateway
+                  key: ai-gateway-jwt-private-key
+            resources:
+              requests:
+                cpu: "1"
+                memory: 2Gi
+              limits:
+                memory: 2Gi
+          {{- end }}
           features:
             signUpDisabled: true
           encryptionKey:

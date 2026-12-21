@@ -475,6 +475,10 @@
             "host": {
               "type": "string",
               "format": "hostname"
+            },
+            "gatewayHost": {
+              "type": "string",
+              "format": "hostname"
             }
           },
           "required": [
