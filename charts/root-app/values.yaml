@@ -239,7 +239,7 @@ langfuse:
 #   4. Create RustFS bucket langfuse-v2 at s3v2.gsingh.io
 langfuseV2:
   enabled: true
-  version: 2.1.2
+  version: 2.4.1
   ingress:
     host: aiobs.gsingh.io
   oidc:
